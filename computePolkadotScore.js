@@ -1,40 +1,45 @@
 function computePolkadotScore(art) {
   const lines = art.split('\n');
 
-  // Lips: the ( ... ® ... ) mouth formation — start char ( and end char )
-  // are guaranteed not to be ', `, ,, or -
-  let lipsStartX = -1;
-  let lipsEndX = -1;
-
-  for (const line of lines) {
-    const open = line.indexOf('(');
-    const close = line.lastIndexOf(')');
-    const reg = line.indexOf('®');
-    if (open !== -1 && reg !== -1 && close !== -1 && open < reg && reg < close) {
-      lipsStartX = open;
-      lipsEndX = close;
-      break;
-    }
-  }
-
-  // Pupils: the • ; • eye formation — no ', `, ,, or - in the pupils themselves
+  let lipsStartX = null;
+  let lipsEndX = null;
   let pupilCharCount = 0;
 
   for (const line of lines) {
-    if (/•\s+;\s+•/.test(line)) {
-      pupilCharCount = (line.match(/•/g) || []).length;
-      break;
+    // Find the lips bounds from the "( ... ® ... )" formation.
+    const open = line.indexOf('(');
+    const reg = line.indexOf('®');
+    const close = line.lastIndexOf(')');
+    if (lipsStartX === null && open !== -1 && reg !== -1 && close !== -1 && open < reg && reg < close) {
+      lipsStartX = open;
+      lipsEndX = close;
+    }
+
+    // Find pupil representation from the "• ; •" eye formation.
+    if (pupilCharCount === 0) {
+      const firstDot = line.indexOf('•');
+      if (firstDot !== -1) {
+        const semicolon = line.indexOf(';', firstDot + 1);
+        const secondDot = semicolon === -1 ? -1 : line.indexOf('•', semicolon + 1);
+        if (semicolon !== -1 && secondDot !== -1) {
+          let dotCount = 0;
+          for (let i = 0; i < line.length; i++) {
+            if (line[i] === '•') dotCount++;
+          }
+          pupilCharCount = dotCount;
+        }
+      }
     }
   }
 
-  // Count polkadots (uppercase O) by lips x-range
   let inside = 0;
   let outside = 0;
+  const hasLipsRange = lipsStartX !== null && lipsEndX !== null;
 
   for (const line of lines) {
     for (let x = 0; x < line.length; x++) {
       if (line[x] === 'O') {
-        if (x >= lipsStartX && x <= lipsEndX) {
+        if (hasLipsRange && x >= lipsStartX && x <= lipsEndX) {
           inside++;
         } else {
           outside++;
@@ -43,7 +48,7 @@ function computePolkadotScore(art) {
     }
   }
 
-  return outside + inside * pupilCharCount;
+  return outside + inside * (pupilCharCount || 1);
 }
 
 module.exports = { computePolkadotScore };
